@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  accounts      Account[]
+  sessions      Session[]
+  projects      Project[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+enum Visibility {
+  PUBLIC        // Listed & playable by anyone
+  UNLISTED      // Playable by anyone with the link
+  AUTH_REQUIRED // Requires player to sign in via Auth.js
+  PRIVATE       // Only playable by the creator
+}
+
+model Project {
+  id          String      @id @default(cuid())
+  title       String
+  slug        String      @unique
+  description String?
+  visibility  Visibility  @default(PRIVATE)
+  variables   String      @default("[]") // JSON array of initial variable/flag definitions
+  startNodeId String?
+  authorId    String
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  assets      Asset[]
+  nodes       SceneNode[]
+  edges       StoryEdge[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  type      String   // "BACKGROUND" | "SPRITE" | "BGM" | "SFX"
+  url       String   // Local path e.g. /uploads/[projectId]/filename.png
+  createdAt DateTime @default(now())
+}
+
+model SceneNode {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type      String   // "DIALOGUE" | "CHOICE" | "CONDITION" | "VARIABLE_SET" | "AUDIO"
+  order     Int      @default(0) // Ordering for Linear Block Editor
+  posX      Float    @default(0) // X coordinate for React Flow Node Graph
+  posY      Float    @default(0) // Y coordinate for React Flow Node Graph
+  data      String   @default("{}") // JSON payload validated by Zod
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StoryEdge {
+  id           String  @id @default(cuid())
+  projectId    String
+  project      Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sourceNodeId String
+  targetNodeId String
+  sourceHandle String? // e.g., choice ID or true/false branch
+  label        String?
+}

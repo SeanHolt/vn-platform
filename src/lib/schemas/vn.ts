@@ -1,0 +1,102 @@
+import { z } from "zod";
+
+export const VisibilityEnum = z.enum([
+  "PUBLIC",
+  "UNLISTED",
+  "AUTH_REQUIRED",
+  "PRIVATE",
+]);
+
+export const AssetTypeEnum = z.enum(["BACKGROUND", "SPRITE", "BGM", "SFX"]);
+
+export const VariableDefinitionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(50),
+  type: z.enum(["BOOLEAN", "NUMBER", "STRING"]),
+  defaultValue: z.union([z.boolean(), z.number(), z.string()]),
+});
+
+export const StageSpriteSchema = z.object({
+  id: z.string(),
+  assetId: z.string(),
+  name: z.string().optional(),
+  position: z.enum(["LEFT", "CENTER", "RIGHT"]).default("CENTER"),
+  scale: z.number().min(0.1).max(3).default(1),
+});
+
+export const ChoiceOptionSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().min(1).max(300),
+  conditionVariableId: z.string().optional(),
+  conditionOperator: z.enum(["==", "!=", ">", "<", ">=", "<="]).optional(),
+  conditionValue: z.union([z.boolean(), z.number(), z.string()]).optional(),
+});
+
+export const DialogueNodeDataSchema = z.object({
+  type: z.literal("DIALOGUE"),
+  speaker: z.string().max(100).default(""),
+  text: z.string().max(2000).default(""),
+  backgroundAssetId: z.string().nullable().default(null),
+  sprites: z.array(StageSpriteSchema).default([]),
+  voiceAssetId: z.string().nullable().default(null),
+});
+
+export const ChoiceNodeDataSchema = z.object({
+  type: z.literal("CHOICE"),
+  prompt: z.string().max(500).default(""),
+  choices: z.array(ChoiceOptionSchema).min(1).default([
+    { id: "choice-1", text: "Continue" },
+  ]),
+});
+
+export const VariableSetNodeDataSchema = z.object({
+  type: z.literal("VARIABLE_SET"),
+  variableId: z.string().min(1),
+  operation: z.enum(["SET", "ADD", "SUBTRACT", "TOGGLE"]),
+  value: z.union([z.boolean(), z.number(), z.string()]),
+});
+
+export const ConditionNodeDataSchema = z.object({
+  type: z.literal("CONDITION"),
+  variableId: z.string().min(1),
+  operator: z.enum(["==", "!=", ">", "<", ">=", "<="]),
+  value: z.union([z.boolean(), z.number(), z.string()]),
+});
+
+export const AudioNodeDataSchema = z.object({
+  type: z.literal("AUDIO"),
+  channel: z.enum(["BGM", "SFX"]),
+  action: z.enum(["PLAY", "STOP"]),
+  assetId: z.string().nullable().default(null),
+  loop: z.boolean().default(true),
+  volume: z.number().min(0).max(1).default(0.8),
+});
+
+export const SceneNodeDataSchema = z.discriminatedUnion("type", [
+  DialogueNodeDataSchema,
+  ChoiceNodeDataSchema,
+  VariableSetNodeDataSchema,
+  ConditionNodeDataSchema,
+  AudioNodeDataSchema,
+]);
+
+export const CreateProjectSchema = z.object({
+  title: z.string().min(1, "Title is required").max(100),
+  description: z.string().max(500).optional(),
+  visibility: VisibilityEnum.default("PRIVATE"),
+});
+
+export const UpdateProjectSchema = z.object({
+  title: z.string().min(1).max(100).optional(),
+  description: z.string().max(500).nullable().optional(),
+  visibility: VisibilityEnum.optional(),
+  variables: z.array(VariableDefinitionSchema).optional(),
+  startNodeId: z.string().nullable().optional(),
+});
+
+export type VisibilityType = z.infer<typeof VisibilityEnum>;
+export type AssetType = z.infer<typeof AssetTypeEnum>;
+export type VariableDefinition = z.infer<typeof VariableDefinitionSchema>;
+export type StageSprite = z.infer<typeof StageSpriteSchema>;
+export type ChoiceOption = z.infer<typeof ChoiceOptionSchema>;
+export type SceneNodeData = z.infer<typeof SceneNodeDataSchema>;
