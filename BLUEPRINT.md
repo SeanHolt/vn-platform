@@ -20,7 +20,7 @@
 - [x] **Phase 2: Auth & Dashboard** — Auth.js v5, Login/Register UI (`/login`), Projects CRUD API, and Creator Dashboard (`/dashboard`) with visibility controls.
 - [x] **Phase 3: Asset Manager** — Local file upload API (`/api/upload`) and asset delete API (`/api/assets/[assetId]`) under `public/uploads/[projectId]/`.
 - [x] **Phase 4: Dual VN Editor** — Graph Save/Sync API, Zustand store, `AssetManagerModal`, `VariablesModal`, `NodeInspector`, `LinearEditor`, `NodeGraphEditor`, and `/editor/[projectId]` workspace.
-- [~] **Phase 5: Web VN Player** — Visibility access gate & server loader (`/play/[slug]`) complete; `VNPlayer` runtime engine (`src/components/player/VNPlayer.tsx`) next.
+- [x] **Phase 5: Web VN Player** — Visibility access gate (`/play/[slug]`) and `VNPlayer` runtime engine (`src/components/player/VNPlayer.tsx`) with automatic variable/condition evaluation, BGM/SFX audio playback, and local save/load slots complete.
 
 ## Codebase File Map
 
@@ -43,13 +43,18 @@
 - `src/app/api/assets/[assetId]/route.ts` — `DELETE` handler removing local uploaded file from disk and deleting `Asset` row.
 
 ### Pages & Components
+- `src/app/page.tsx` — Public showcase landing page querying `PUBLIC` visual novels with cover thumbnails, author credits, auth-aware navigation, and launch links to `/play/[slug]`.
+- `src/app/dashboard/page.tsx` & `src/components/dashboard/DashboardClient.tsx` — Creator dashboard listing projects, new project modal, visibility dropdown (`PUBLIC` `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`), delete button, and Editor/Player links.
 - `src/app/login/page.tsx` & `src/components/auth/AuthForm.tsx` — Sign-in and account registration UI with `callbackUrl` redirect support.
-- `src/app/dashboard/page.tsx` & `src/components/dashboard/DashboardClient.tsx` — Creator dashboard listing projects, new project modal, visibility dropdown (`PUBLIC`, `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`), delete button, and Editor/Player links.
 - `src/app/editor/[projectId]/page.tsx` & `src/components/editor/EditorWorkspace.tsx` — Main creator workspace with top toolbar, node creation bar, mode switcher (`LINEAR` / `GRAPH`), and save button.
 - `src/components/editor/LinearEditor.tsx` — `@dnd-kit` drag-and-drop linear scene sequence editor.
 - `src/components/editor/NodeGraphEditor.tsx` — `@xyflow/react` visual branching graph with custom handles for `CHOICE` options and `CONDITION` (`true`/`false`) branches.
-- `src/components/editor/NodeInspector.tsx` — Right-hand inspector panel for editing `DIALOGUE` (speaker, text, background, sprites), `CHOICE`, `VARIABLE_SET`, `CONDITION`, and `AUDIO` nodes.
 - `src/components/editor/AssetManagerModal.tsx` — Modal to upload, preview (image/audio), and delete project assets.
 - `src/components/editor/VariablesModal.tsx` — Modal to create and delete global story variables (`BOOLEAN`, `NUMBER`, `STRING`).
 - `src/app/play/[slug]/page.tsx` — Server page enforcing creator visibility rules (`PUBLIC`, `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`) and loading serialized story data into `VNPlayer`.
-- `src/components/player/VNPlayer.tsx` — *(Next)* Client-side VN runtime engine (dialogue stage, sprite rendering, variable evaluation, BGM/SFX audio player, and save/load slots).
+- `src/components/player/VNPlayer.tsx` — Client-side VN runtime engine handling dialogue stage rendering, character sprite scaling/positioning, typewriter text animation with adjustable speed (`Normal`/`Fast`/`Instant`) and hands-free `Auto-Play` toggle, scrollable dialogue backlog modal, automatic `VARIABLE_SET` / `CONDITION` / `AUDIO` execution, and looping BGM + one-shot SFX/voice playback.
+- `src/components/player/SaveLoadModal.tsx` — 6-slot `localStorage` save/load manager modal with custom slot labels, timestamps, scene previews, overwrite, and delete controls.
+- `src/components/editor/StagePreview.tsx` — Real-time 16:9 stage preview embedded in the editor sidebar rendering active/inherited backgrounds, positioned character sprites, and live dialogue text.
+- `src/components/editor/NodeInspector.tsx` — Right-hand inspector panel for editing `DIALOGUE` (speaker, text, background, sprite asset/label/position/scale), `CHOICE` (including per-option variable visibility conditions), `VARIABLE_SET`, `CONDITION`, and `AUDIO` nodes.
+- `src/lib/validateGraph.ts` — Graph reachability and branch validator checking start node validity, unreachable orphan nodes, unwired `CHOICE`/`CONDITION` handles, and undefined variables.
+- `src/components/editor/ValidationModal.tsx` — Diagnostics modal listing graph errors/warnings with one-click navigation to select and inspect flagged nodes.

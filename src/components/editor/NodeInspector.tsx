@@ -2,6 +2,7 @@
 
 import { Plus, Trash2, PlayCircle } from "lucide-react";
 import { useEditorStore } from "@/store/useEditorStore";
+import { StagePreview } from "./StagePreview";
 import type { SceneNodeData, StageSprite } from "@/lib/schemas/vn";
 
 export function NodeInspector() {
@@ -42,8 +43,8 @@ export function NodeInspector() {
                     <button
                         onClick={() => setStartNodeId(node.id)}
                         className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] ${isStart
-                                ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
-                                : "border border-zinc-700 text-zinc-400 hover:text-zinc-200"
+                            ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
+                            : "border border-zinc-700 text-zinc-400 hover:text-zinc-200"
                             }`}
                     >
                         <PlayCircle className="h-3 w-3" /> {isStart ? "Start Node" : "Set Start"}
@@ -57,7 +58,7 @@ export function NodeInspector() {
                     </button>
                 </div>
             </div>
-
+            <StagePreview />
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
                 {node.data.type === "DIALOGUE" && (
                     <>
@@ -97,7 +98,7 @@ export function NodeInspector() {
                             </select>
                         </div>
                         <div>
-                            <div className="mb-1 flex items-center justify-between">
+                            <div className="mb-1.5 flex items-center justify-between">
                                 <span className="text-zinc-400">Stage Sprites</span>
                                 <button
                                     type="button"
@@ -107,6 +108,7 @@ export function NodeInspector() {
                                         const nextSprite: StageSprite = {
                                             id: `spr_${crypto.randomUUID().slice(0, 6)}`,
                                             assetId: sprites[0].id,
+                                            name: "",
                                             position: "CENTER",
                                             scale: 1,
                                         };
@@ -117,53 +119,95 @@ export function NodeInspector() {
                                     <Plus className="h-3 w-3" /> Add Sprite
                                 </button>
                             </div>
-                            {node.data.sprites.map((sp, idx) => (
-                                <div key={sp.id} className="mb-2 flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950 p-2">
-                                    <select
-                                        value={sp.assetId}
-                                        onChange={(e) => {
-                                            if (node.data.type !== "DIALOGUE") return;
-                                            const updated = [...node.data.sprites];
-                                            updated[idx] = { ...sp, assetId: e.target.value };
-                                            patch({ sprites: updated });
-                                        }}
-                                        className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
+
+                            {node.data.sprites.map((sp, idx) => {
+                                const updateSprite = (partial: Partial<StageSprite>) => {
+                                    if (node.data.type !== "DIALOGUE") return;
+                                    const updated = [...node.data.sprites];
+                                    updated[idx] = { ...sp, ...partial };
+                                    patch({ sprites: updated });
+                                };
+
+                                return (
+                                    <div
+                                        key={sp.id}
+                                        className="mb-2 space-y-2 rounded border border-zinc-800 bg-zinc-950 p-2.5"
                                     >
-                                        {sprites.map((s) => (
-                                            <option key={s.id} value={s.id}>{s.name}</option>
-                                        ))}
-                                    </select>
-                                    <select
-                                        value={sp.position}
-                                        onChange={(e) => {
-                                            if (node.data.type !== "DIALOGUE") return;
-                                            const updated = [...node.data.sprites];
-                                            updated[idx] = { ...sp, position: e.target.value as StageSprite["position"] };
-                                            patch({ sprites: updated });
-                                        }}
-                                        className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
-                                    >
-                                        <option value="LEFT">Left</option>
-                                        <option value="CENTER">Center</option>
-                                        <option value="RIGHT">Right</option>
-                                    </select>
-                                    <button
-                                        onClick={() => {
-                                            if (node.data.type !== "DIALOGUE") return;
-                                            patch({ sprites: node.data.sprites.filter((_, i) => i !== idx) });
-                                        }}
-                                        className="text-zinc-500 hover:text-red-400"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
-                            ))}
+                                        <div className="flex items-center gap-1.5">
+                                            <select
+                                                value={sp.assetId}
+                                                onChange={(e) => updateSprite({ assetId: e.target.value })}
+                                                className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
+                                            >
+                                                {sprites.map((s) => (
+                                                    <option key={s.id} value={s.id}>{s.name}</option>
+                                                ))}
+                                            </select>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (node.data.type !== "DIALOGUE") return;
+                                                    patch({ sprites: node.data.sprites.filter((_, i) => i !== idx) });
+                                                }}
+                                                className="text-zinc-500 hover:text-red-400"
+                                                title="Remove sprite"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-1.5">
+                                            <input
+                                                type="text"
+                                                value={sp.name ?? ""}
+                                                onChange={(e) => updateSprite({ name: e.target.value })}
+                                                placeholder="Character label (optional)"
+                                                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-[11px]"
+                                            />
+                                            <select
+                                                value={sp.position}
+                                                onChange={(e) =>
+                                                    updateSprite({ position: e.target.value as StageSprite["position"] })
+                                                }
+                                                className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
+                                            >
+                                                <option value="LEFT">Left</option>
+                                                <option value="CENTER">Center</option>
+                                                <option value="RIGHT">Right</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="flex items-center gap-2 pt-0.5">
+                                            <span className="text-[10px] text-zinc-400">Scale</span>
+                                            <input
+                                                type="range"
+                                                min={0.5}
+                                                max={1.5}
+                                                step={0.05}
+                                                value={sp.scale ?? 1}
+                                                onChange={(e) => updateSprite({ scale: Number(e.target.value) })}
+                                                className="h-1 flex-1 accent-indigo-500"
+                                            />
+                                            <span className="w-9 text-right font-mono text-[10px] text-zinc-300">
+                                                {(sp.scale ?? 1).toFixed(2)}x
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </>
                 )}
 
                 {node.data.type === "CHOICE" && (() => {
                     const choiceData = node.data;
+
+                    function updateChoice(idx: number, partial: Partial<(typeof choiceData.choices)[number]>) {
+                        const updated = [...choiceData.choices];
+                        updated[idx] = { ...updated[idx], ...partial };
+                        patch({ choices: updated });
+                    }
+
                     return (
                         <>
                             <div>
@@ -175,6 +219,7 @@ export function NodeInspector() {
                                     className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5"
                                 />
                             </div>
+
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-zinc-400">Branch Options</span>
@@ -193,36 +238,120 @@ export function NodeInspector() {
                                         <Plus className="h-3 w-3" /> Add Option
                                     </button>
                                 </div>
-                                {choiceData.choices.map((ch, idx) => (
-                                    <div key={ch.id} className="space-y-1.5 rounded border border-zinc-800 bg-zinc-950 p-2">
-                                        <div className="flex items-center gap-1.5">
-                                            <input
-                                                type="text"
-                                                value={ch.text}
-                                                onChange={(e) => {
-                                                    const updated = [...choiceData.choices];
-                                                    updated[idx] = { ...ch, text: e.target.value };
-                                                    patch({ choices: updated });
-                                                }}
-                                                className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
-                                            />
-                                            {choiceData.choices.length > 1 && (
-                                                <button
-                                                    onClick={() =>
-                                                        patch({ choices: choiceData.choices.filter((_, i) => i !== idx) })
-                                                    }
-                                                    className="text-zinc-500 hover:text-red-400"
-                                                >
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
-                                            )}
+
+                                {choiceData.choices.map((ch, idx) => {
+                                    const hasCondition = Boolean(ch.conditionVariableId);
+                                    return (
+                                        <div key={ch.id} className="space-y-2 rounded border border-zinc-800 bg-zinc-950 p-2.5">
+                                            <div className="flex items-center gap-1.5">
+                                                <input
+                                                    type="text"
+                                                    value={ch.text}
+                                                    onChange={(e) => updateChoice(idx, { text: e.target.value })}
+                                                    className="flex-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1"
+                                                />
+                                                {choiceData.choices.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            patch({ choices: choiceData.choices.filter((_, i) => i !== idx) })
+                                                        }
+                                                        className="text-zinc-500 hover:text-red-400"
+                                                        title="Remove option"
+                                                    >
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="border-t border-zinc-800/80 pt-1.5">
+                                                <label className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={hasCondition}
+                                                        disabled={variables.length === 0}
+                                                        onChange={(e) => {
+                                                            if (e.target.checked && variables[0]) {
+                                                                updateChoice(idx, {
+                                                                    conditionVariableId: variables[0].id,
+                                                                    conditionOperator: "==",
+                                                                    conditionValue: variables[0].defaultValue,
+                                                                });
+                                                            } else {
+                                                                updateChoice(idx, {
+                                                                    conditionVariableId: undefined,
+                                                                    conditionOperator: undefined,
+                                                                    conditionValue: undefined,
+                                                                });
+                                                            }
+                                                        }}
+                                                    />
+                                                    Require variable condition
+                                                </label>
+
+                                                {variables.length === 0 && (
+                                                    <p className="mt-1 text-[10px] text-zinc-500">
+                                                        Define variables in the top bar to gate choices.
+                                                    </p>
+                                                )}
+
+                                                {hasCondition && (
+                                                    <div className="mt-2 grid grid-cols-12 gap-1.5">
+                                                        <select
+                                                            value={ch.conditionVariableId ?? ""}
+                                                            onChange={(e) => updateChoice(idx, { conditionVariableId: e.target.value })}
+                                                            className="col-span-5 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
+                                                        >
+                                                            {variables.map((v) => (
+                                                                <option key={v.id} value={v.id}>{v.name}</option>
+                                                            ))}
+                                                        </select>
+
+                                                        <select
+                                                            value={ch.conditionOperator ?? "=="}
+                                                            onChange={(e) =>
+                                                                updateChoice(idx, {
+                                                                    conditionOperator: e.target.value as "==" | "!=" | ">" | "<" | ">=" | "<=",
+                                                                })
+                                                            }
+                                                            className="col-span-3 rounded border border-zinc-700 bg-zinc-900 px-1 py-1 text-[11px]"
+                                                        >
+                                                            <option value="==">==</option>
+                                                            <option value="!=">!=</option>
+                                                            <option value=">">&gt;</option>
+                                                            <option value="<">&lt;</option>
+                                                            <option value=">=">&gt;=</option>
+                                                            <option value="<=">&lt;=</option>
+                                                        </select>
+
+                                                        <input
+                                                            type="text"
+                                                            value={String(ch.conditionValue ?? "")}
+                                                            onChange={(e) => {
+                                                                const raw = e.target.value;
+                                                                const parsed =
+                                                                    raw === "true"
+                                                                        ? true
+                                                                        : raw === "false"
+                                                                            ? false
+                                                                            : !Number.isNaN(Number(raw)) && raw.trim() !== ""
+                                                                                ? Number(raw)
+                                                                                : raw;
+                                                                updateChoice(idx, { conditionValue: parsed });
+                                                            }}
+                                                            placeholder="value"
+                                                            className="col-span-4 rounded border border-zinc-700 bg-zinc-900 px-1.5 py-1 text-[11px]"
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </>
                     );
                 })()}
+
                 {(node.data.type === "VARIABLE_SET" || node.data.type === "CONDITION") && (
                     <>
                         <div>

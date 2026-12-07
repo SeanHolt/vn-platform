@@ -1,0 +1,90 @@
+"use client";
+
+import { useMemo } from "react";
+import { Eye } from "lucide-react";
+import { useEditorStore } from "@/store/useEditorStore";
+
+export function StagePreview() {
+  const nodes = useEditorStore((s) => s.nodes);
+  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
+  const assets = useEditorStore((s) => s.assets);
+
+  const assetMap = useMemo(
+    () => new Map(assets.map((a) => [a.id, a])),
+    [assets]
+  );
+
+  const selectedNode = nodes.find((n) => n.id === selectedNodeId);
+
+  const resolvedBgUrl = useMemo(() => {
+    if (!selectedNode) return null;
+    if (
+      selectedNode.data.type === "DIALOGUE" &&
+      selectedNode.data.backgroundAssetId
+    ) {
+      return assetMap.get(selectedNode.data.backgroundAssetId)?.url ?? null;
+    }
+
+    const sorted = [...nodes].sort((a, b) => a.order - b.order);
+    const idx = sorted.findIndex((n) => n.id === selectedNode.id);
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      const prev = sorted[i];
+      if (prev.data.type === "DIALOGUE" && prev.data.backgroundAssetId) {
+        return assetMap.get(prev.data.backgroundAssetId)?.url ?? null;
+      }
+    }
+    return null;
+  }, [selectedNode, nodes, assetMap]);
+
+  if (!selectedNode || selectedNode.data.type !== "DIALOGUE") {
+    return null;
+  }
+
+  const { speaker, text, sprites } = selectedNode.data;
+
+  return (
+    <div className="border-b border-zinc-800 bg-zinc-950 p-3">
+      <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium text-zinc-400">
+        <span className="flex items-center gap-1">
+          <Eye className="h-3 w-3 text-indigo-400" /> Live Stage Preview
+        </span>
+        <span>16:9</span>
+      </div>
+
+      <div
+        className="relative aspect-video w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 bg-cover bg-center"
+        style={resolvedBgUrl ? { backgroundImage: `url(${resolvedBgUrl})` } : undefined}
+      >
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-4/5 items-end justify-around px-2">
+          {(["LEFT", "CENTER", "RIGHT"] as const).map((pos) => {
+            const spr = sprites.find((s) => s.position === pos);
+            const url = spr ? assetMap.get(spr.assetId)?.url : null;
+            return (
+              <div key={pos} className="flex h-full w-1/3 items-end justify-center">
+                {url && (
+                  <img
+                    src={url}
+                    alt=""
+                    style={{ transform: `scale(${spr?.scale ?? 1})` }}
+                    className="max-h-full origin-bottom object-contain drop-shadow"
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="absolute inset-x-1.5 bottom-1.5 rounded border border-white/10 bg-zinc-950/90 px-2 py-1.5 backdrop-blur-sm">
+          {speaker && (
+            <div className="mb-0.5 text-[9px] font-semibold text-indigo-300">
+              {speaker}
+            </div>
+          )}
+          <p className="line-clamp-2 text-[9px] leading-tight text-zinc-200">
+            {text || "Dialogue preview..."}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
