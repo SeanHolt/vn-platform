@@ -26,6 +26,7 @@ import {
   type SaveSnapshot,
   type VarMap
 } from './SaveLoadModal'
+import { buildVarLookup, interpolateText } from '@/lib/interpolate'
 
 export type PlayerStory = {
   projectId: string
@@ -115,8 +116,14 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
   const bgmRef = useRef<HTMLAudioElement | null>(null)
   const storageKey = `vn_saves_v2_${story.projectId}`
   const currentNode = currentNodeId ? nodeMap.get(currentNodeId) : null
+  const varLookup = useMemo(
+    () => buildVarLookup(story.variables, vars),
+    [story.variables, vars]
+  )
   const fullDialogueText =
-    currentNode?.data.type === 'DIALOGUE' ? currentNode.data.text || '...' : ''
+    currentNode?.data.type === 'DIALOGUE'
+      ? interpolateText(currentNode.data.text || '...', varLookup)
+      : ''
   const isTyping =
     currentNode?.data.type === 'DIALOGUE' &&
     visibleChars < fullDialogueText.length
@@ -243,10 +250,14 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
             setActiveBgId(node.data.backgroundAssetId)
           setActiveSprites(node.data.sprites)
           if (node.data.voiceAssetId) playSfx(node.data.voiceAssetId, 1)
+          const liveLookup = buildVarLookup(story.variables, nextVars)
           const entry: HistoryEntry = {
             id: `${node.id}-${Date.now()}`,
-            speaker: node.data.speaker || 'Narrator',
-            text: node.data.text || '...'
+            speaker: interpolateText(
+              node.data.speaker || 'Narrator',
+              liveLookup
+            ),
+            text: interpolateText(node.data.text || '...', liveLookup)
           }
           setHistory(prev => (resetHistory ? [entry] : [...prev, entry]))
         } else if (resetHistory) {
@@ -264,7 +275,7 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
       setCurrentNodeId(null)
       setIsEnded(true)
     },
-    [findNextNodeId, nodeMap, playSfx]
+    [findNextNodeId, nodeMap, playSfx, story.variables]
   )
 
   const handleAdvanceDialogue = useCallback(() => {
@@ -534,7 +545,7 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
           <div className='absolute inset-0 flex flex-col items-center justify-center bg-black/60 p-6'>
             <div className='w-full max-w-lg space-y-3 rounded-xl border border-white/15 bg-zinc-900/95 p-6 shadow-2xl'>
               <p className='text-center text-base font-medium text-zinc-100'>
-                {currentNode.data.prompt}
+                {interpolateText(currentNode.data.prompt, varLookup)}
               </p>
               <div className='space-y-2 pt-2'>
                 {currentNode.data.choices
@@ -549,26 +560,32 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
                         )
                       : true
                   )
-                  .map(ch => (
-                    <button
-                      key={ch.id}
-                      onClick={() => {
-                        setHistory(prev => [
-                          ...prev,
-                          {
-                            id: `${ch.id}-${Date.now()}`,
-                            speaker: 'Choice',
-                            text: ch.text,
-                            isChoice: true
-                          }
-                        ])
-                        stepEngine(findNextNodeId(currentNode.id, ch.id), vars)
-                      }}
-                      className='w-full rounded-lg border border-indigo-500/40 bg-indigo-950/50 px-4 py-2.5 text-left text-sm text-zinc-100 transition hover:border-indigo-400 hover:bg-indigo-600'
-                    >
-                      {ch.text}
-                    </button>
-                  ))}
+                  .map(ch => {
+                    const label = interpolateText(ch.text, varLookup)
+                    return (
+                      <button
+                        key={ch.id}
+                        onClick={() => {
+                          setHistory(prev => [
+                            ...prev,
+                            {
+                              id: `${ch.id}-${Date.now()}`,
+                              speaker: 'Choice',
+                              text: label,
+                              isChoice: true
+                            }
+                          ])
+                          stepEngine(
+                            findNextNodeId(currentNode.id, ch.id),
+                            vars
+                          )
+                        }}
+                        className='w-full rounded-lg border border-indigo-500/40 bg-indigo-950/50 px-4 py-2.5 text-left text-sm text-zinc-100 transition hover:border-indigo-400 hover:bg-indigo-600'
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
               </div>
             </div>
           </div>
@@ -579,9 +596,10 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
           >
             {currentNode.data.speaker && (
               <div className='mb-1.5 inline-block rounded bg-indigo-600/20 px-2.5 py-0.5 text-xs font-semibold text-indigo-300'>
-                {currentNode.data.speaker}
+                {interpolateText(currentNode.data.speaker, varLookup)}
               </div>
             )}
+
             <p className='min-h-[3.5rem] whitespace-pre-wrap text-sm leading-relaxed text-zinc-100'>
               {fullDialogueText.slice(0, visibleChars)}
             </p>

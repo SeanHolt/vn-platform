@@ -3,11 +3,15 @@
 import { useMemo } from 'react'
 import { Eye } from 'lucide-react'
 import { useEditorStore } from '@/store/useEditorStore'
+import { buildVarLookup, interpolateText } from '@/lib/interpolate'
 
 export function StagePreview () {
   const nodes = useEditorStore(s => s.nodes)
   const selectedNodeId = useEditorStore(s => s.selectedNodeId)
   const assets = useEditorStore(s => s.assets)
+  const variables = useEditorStore(s => s.variables)
+
+  const varLookup = useMemo(() => buildVarLookup(variables), [variables])
 
   const assetMap = useMemo(() => new Map(assets.map(a => [a.id, a])), [assets])
 
@@ -89,11 +93,11 @@ export function StagePreview () {
         <div className='absolute inset-x-1.5 bottom-1.5 rounded border border-white/10 bg-zinc-950/90 px-2 py-1.5 backdrop-blur-sm'>
           {speaker && (
             <div className='mb-0.5 text-[9px] font-semibold text-indigo-300'>
-              {speaker}
+              {interpolateText(speaker, varLookup)}
             </div>
           )}
           <p className='line-clamp-2 text-[9px] leading-tight text-zinc-200'>
-            {text || 'Dialogue preview...'}
+            {text ? interpolateText(text, varLookup) : 'Dialogue preview...'}
           </p>
         </div>
       </div>

@@ -34,6 +34,7 @@
 - `src/store/useEditorStore.ts` — Zustand store managing editor state (`nodes`, `edges`, `variables`, `assets`, `startNodeId`, `activeMode`, `isDirty`) and syncing to `/api/projects/[projectId]/graph`.
 - `src/lib/renpy/parser.ts` — Indentation-aware Ren'Py `.rpy` tokenizer and recursive descent AST parser (`label`, `menu`, `if`/`else`, `dialogue`, `scene`/`show`/`hide`, `default`, `$` assignments, `play`/`stop` audio, `jump`/`return`).
 - `src/lib/renpy/compiler.ts` — Transpiles Ren'Py AST into platform `SceneNode[]`, `StoryEdge[]`, and `VariableDefinition[]` with asset filename matching, label/jump edge resolution (including chained empty-label jumps for `start`), and auto-layout coordinates.
+- `src/lib/interpolate.ts` — Variable text interpolation helper (`buildVarLookup` & `interpolateText`) substituting `{variable_name}` placeholders with live runtime or default values.
 
 ### API Routes
 - `src/app/api/auth/[...nextauth]/route.ts` — Auth.js v5 `GET` and `POST` catch-all route handlers.
