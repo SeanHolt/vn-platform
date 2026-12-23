@@ -24,3 +24,42 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+@keyframes vn-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vn-dissolve {
+  0% { opacity: 0.25; filter: blur(4px); }
+  100% { opacity: 1; filter: blur(0); }
+}
+
+@keyframes vn-slide-left {
+  from { transform: translateX(48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes vn-slide-right {
+  from { transform: translateX(-48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes vn-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-8px, 4px); }
+  40% { transform: translate(8px, -4px); }
+  60% { transform: translate(-6px, -3px); }
+  80% { transform: translate(6px, 3px); }
+}
+
+@keyframes vn-flash {
+  0% { background-color: rgba(255, 255, 255, 0.85); }
+  100% { background-color: rgba(255, 255, 255, 0); }
+}
+
+.vn-trans-FADE { animation: vn-fade 0.45s ease-out; }
+.vn-trans-DISSOLVE { animation: vn-dissolve 0.55s ease-out; }
+.vn-trans-SLIDE_LEFT { animation: vn-slide-left 0.4s ease-out; }
+.vn-trans-SLIDE_RIGHT { animation: vn-slide-right 0.4s ease-out; }
+.vn-fx-SHAKE { animation: vn-shake 0.4s ease-in-out; }
+.vn-fx-FLASH { animation: vn-flash 0.45s ease-out pointer-events-none; }
