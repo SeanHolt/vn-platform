@@ -1,4 +1,4 @@
-# Visual Novel Creator & Player Platform — Blueprint
+# Visual Novel Creator & Player Platform (`vn-platform` / VN Studio) — Blueprint
 
 ## Tech Stack
 - **Framework:** Next.js 16 (App Router, Cache Components enabled) + TypeScript
@@ -11,55 +11,75 @@
 - **Storage:** Local filesystem (`public/uploads/[projectId]/`)
 
 ## Critical Framework Rules (Do Not Regress)
-1. **Prisma v7:** Connection URL lives in `prisma.config.ts`, never in `prisma/schema.prisma`. Client outputs to `src/generated/prisma/client` and requires `new PrismaClient({ adapter })` using `PrismaLibSql`.
-2. **Next.js 16 Prerendering:** Any page reading runtime auth cookies or uncached Prisma queries (`/dashboard`, `/editor/[projectId]`, `/play/[slug]`) must wrap its async data component in `<Suspense>`.
+1. **Prisma v7:** Connection URL lives in `prisma.config.ts`, never in `prisma/schema.prisma`. Client outputs to `src/generated/prisma/client` and requires `new PrismaClient({ adapter })` using `PrismaLibSql({ url })`.
+2. **Next.js 16 Prerendering:** Any dynamic page reading auth cookies or uncached Prisma queries (`/dashboard`, `/editor/[projectId]`, `/play/[slug]`, `/`) must wrap its async data component in `<Suspense>` and call `await connection()` before `getCurrentUser()` / `auth()` to avoid `crypto.getRandomValues()` prerender errors.
 3. **Next.js 16 Route Params:** `params` in route handlers and pages is a `Promise` and must be awaited (`const { id } = await context.params`).
 
-## Milestone Checklist
+## Milestone & Feature Checklist
 - [x] **Phase 1: Foundation & Schema** — Next.js scaffold, Prisma v7 + SQLite (`@prisma/adapter-libsql`), Zod schemas (`src/lib/schemas/vn.ts`), `BLUEPRINT.md`.
-- [x] **Phase 2: Auth & Dashboard** — Auth.js v5, Login/Register UI (`/login`), Projects CRUD API, and Creator Dashboard (`/dashboard`) with visibility controls.
-- [x] **Phase 3: Asset Manager** — Local file upload API (`/api/upload`) and asset delete API (`/api/assets/[assetId]`) under `public/uploads/[projectId]/`.
-- [x] **Phase 4: Dual VN Editor** — Graph Save/Sync API, Zustand store, `AssetManagerModal`, `VariablesModal`, `NodeInspector`, `LinearEditor`, `NodeGraphEditor`, and `/editor/[projectId]` workspace.
-- [x] **Phase 5: Web VN Player** — Visibility access gate (`/play/[slug]`) and `VNPlayer` runtime engine (`src/components/player/VNPlayer.tsx`) with automatic variable/condition evaluation, BGM/SFX audio playback, and local save/load slots complete.
+- [x] **Phase 2: Auth & Dashboard** — Auth.js v5 (`src/auth.ts`), Login/Register UI (`/login`), Projects CRUD API, and Creator Dashboard (`/dashboard`) with visibility controls.
+- [x] **Phase 3: Asset Manager** — Local file upload API (`/api/upload`), asset delete & in-place replacement API (`/api/assets/[assetId]`), and auto-generated dummy asset batch API (`/api/assets/dummy`).
+- [x] **Phase 4: Dual VN Editor** — Graph Save/Sync API, Zustand store, `AssetManagerModal` (with in-place replacement), `VariablesModal`, `NodeInspector` (with choice conditions, sprite scale/labels, transitions, camera effects), `StagePreview`, `LinearEditor`, `NodeGraphEditor`, `ValidationModal`, and multi-file Ren'Py `.rpy` importer.
+- [x] **Phase 5: Web VN Player & Showcase** — Public showcase landing page (`/`), visibility access gate (`/play/[slug]`), `VNPlayer` runtime (typewriter speed presets, `Auto-Play`, `Skip Read`/`Skip All`, `F5`/`F9` Quick-Save/Load, `{var}` text interpolation, scene transitions & camera effects, scrollable backlog, BGM/SFX audio), and 6-slot `SaveLoadModal`.
+- [x] **Post-MVP Step 5: Gallery / CG & Ending Unlocks** — `isUnlockableCG` flag on `DIALOGUE` nodes, `+ Ending` (`END`) node type, `localStorage` CG/Ending unlock persistence (`vn_cgs_${projectId}`, `vn_endings_${projectId}`), and `GalleryModal` with fullscreen lightbox.
+- [ ] **Post-MVP Step 6: Custom Title Screen & Theme Customization** — Creator-configurable title background, title BGM, textbox opacity/accent color, and font theme per project.
+
+## Feature Changelog & Architectural Modifications
+1. **Creator-Controlled Game Visibility:** Projects support `PUBLIC` (listed on `/`), `UNLISTED` (link-only), `AUTH_REQUIRED` (redirects to `/login?callbackUrl=...`), and `PRIVATE` (author-only).
+2. **Dual Synchronized Editor (`LINEAR` & `GRAPH`):** Both views read/write the same `useEditorStore` (`order` for `@dnd-kit` linear blocks; `posX`, `posY`, and `edges` for `@xyflow/react`). Graph edges take priority over linear order; if `story.edges.length > 0`, `VNPlayer` does not fall through linearly at label boundaries.
+3. **Choice Visibility Conditions:** `ChoiceOptionSchema` supports optional `conditionVariableId`, `conditionOperator`, and `conditionValue`. Configured per option in `NodeInspector.tsx` and filtered dynamically in `VNPlayer.tsx`.
+4. **Live Stage Preview & Sprite Controls:** `StagePreview.tsx` renders a live 16:9 preview inside `NodeInspector.tsx`, resolving inherited backgrounds from prior ordered nodes and applying per-sprite `scale` (`0.5x`–`1.5x`) and `position` (`LEFT`/`CENTER`/`RIGHT`).
+5. **Story Reachability & Branch Validator:** `src/lib/validateGraph.ts` + `ValidationModal.tsx` runs BFS from `startNodeId` to flag unreachable nodes, unwired `CHOICE`/`CONDITION` handles, and undefined variables.
+6. **Multi-File Ren'Py `.rpy` Importer with Dummy Media Generation:**
+   - `src/lib/renpy/parser.ts` parses indentation-sensitive `.rpy` files (`define`, `default`, `label`, `menu`, `if`/`else`, `$` assignments, `scene`, `show`, `hide`, `play`/`stop`, `jump`, `return`, dialogue).
+   - `src/lib/renpy/compiler.ts` prioritizes `label start:` (and chained immediate jumps like `start -> prologue`) first, matches existing assets by normalized filename, and queues missing media as `pending_...` specs.
+   - `RenpyImportModal.tsx` calls `POST /api/assets/dummy` to generate valid placeholder PNGs and silent WAVs in `public/uploads/[projectId]/` so no media links are lost on import.
+7. **In-Place Asset Replacement:** `PUT /api/assets/[assetId]` + `AssetManagerModal.tsx` lets creators overwrite any dummy or existing asset file on disk while keeping its `Asset.id` intact across all scene nodes.
+8. **Scene Transitions & Camera Effects:** `DialogueNodeDataSchema` includes `transition` (`NONE`, `FADE`, `DISSOLVE`, `SLIDE_LEFT`, `SLIDE_RIGHT`) and `cameraEffect` (`NONE`, `SHAKE`, `FLASH`), backed by CSS keyframes (`vn-trans-*`, `vn-fx-*`) in `src/app/globals.css` and rendered in both `StagePreview.tsx` and `VNPlayer.tsx`.
+9. **Variable Text Interpolation:** `src/lib/interpolate.ts` substitutes `{variable_name}` tokens in dialogue text, speaker names, choice prompts, choice buttons, backlog entries, and save previews.
+10. **Player Controls, 6-Slot Saves & Skip Tracking:**
+    - `SaveLoadModal.tsx` persists 6 named save slots per project in `localStorage` (`vn_saves_v2_${projectId}`).
+    - `VNPlayer.tsx` persists Quick Save (`F5`/`F9`) under `vn_quicksave_${projectId}` and visited node IDs under `vn_seen_${projectId}` for `Skip: Read` vs `Skip: All`, alongside `Auto-Play` and `Normal`/`Fast`/`Instant` typewriter speeds.
 
 ## Codebase File Map
 
 ### Database, Auth & Core Libraries
 - `prisma.config.ts` — Prisma v7 CLI configuration loading `DATABASE_URL` via `dotenv/config`.
-- `prisma/schema.prisma` — SQLite schema (`User`, `Account`, `Session`, `Project`, `Asset`, `SceneNode`, `StoryEdge`, `Visibility` enum) outputting client to `src/generated/prisma`.
+- `prisma/schema.prisma` — SQLite schema (`User` with `passwordHash`, `Account`, `Session`, `Project`, `Asset`, `SceneNode`, `StoryEdge`, `Visibility` enum) outputting client to `src/generated/prisma`.
 - `src/lib/prisma.ts` — Singleton `PrismaClient` instantiated with `PrismaLibSql({ url })`.
-- `src/lib/schemas/vn.ts` — Zod schemas & TypeScript types for `VisibilityEnum`, `AssetTypeEnum`, `TransitionEnum` (`FADE`, `DISSOLVE`, `SLIDE_LEFT`, `SLIDE_RIGHT`), `CameraEffectEnum` (`SHAKE`, `FLASH`), `VariableDefinitionSchema`, `StageSpriteSchema`, `ChoiceOptionSchema`, `SceneNodeDataSchema` discriminated union (`DIALOGUE`, `CHOICE`, `VARIABLE_SET`, `CONDITION`, `AUDIO`), and Project create/update payloads.
-- `src/auth.ts` — Auth.js v5 config with `PrismaAdapter(prisma)`, explicit `secret: process.env.AUTH_SECRET`, JWT session strategy, and `Credentials` provider (`bcrypt` password verification).
-- `src/lib/session.ts` — Server helpers `getCurrentUser()` and `requireUser()` (redirects to `/login` if unauthenticated).
-- `src/store/useEditorStore.ts` — Zustand store managing editor state (`nodes`, `edges`, `variables`, `assets`, `startNodeId`, `activeMode`, `isDirty`) and syncing to `/api/projects/[projectId]/graph`.
-- `src/lib/renpy/parser.ts` — Indentation-aware Ren'Py `.rpy` tokenizer and recursive descent AST parser (`label`, `menu`, `if`/`else`, `dialogue`, `scene`/`show`/`hide`, `default`, `$` assignments, `play`/`stop` audio, `jump`/`return`).
-- `src/lib/renpy/compiler.ts` — Transpiles Ren'Py AST into platform `SceneNode[]`, `StoryEdge[]`, and `VariableDefinition[]` with asset filename matching, label/jump edge resolution (including chained empty-label jumps for `start`), and auto-layout coordinates.
-- `src/lib/interpolate.ts` — Variable text interpolation helper (`buildVarLookup` & `interpolateText`) substituting `{variable_name}` placeholders with live runtime or default values.
+- `src/lib/schemas/vn.ts` — Zod schemas & types (`VisibilityEnum`, `AssetTypeEnum`, `TransitionEnum`, `CameraEffectEnum`, `VariableDefinitionSchema`, `StageSpriteSchema`, `ChoiceOptionSchema`, `SceneNodeDataSchema` union, Project schemas).
+- `src/auth.ts` — Auth.js v5 config with `PrismaAdapter(prisma)`, explicit `secret`, JWT strategy, and `Credentials` provider.
+- `src/lib/session.ts` — Server helpers `getCurrentUser()` and `requireUser()`.
+- `src/store/useEditorStore.ts` — Zustand store managing editor nodes, edges, variables, assets (`addAsset`, `replaceAsset`, `removeAsset`), `importCompiledGraph`, and syncing to `/api/projects/[projectId]/graph`.
+- `src/lib/validateGraph.ts` — BFS reachability & branch wiring validator.
+- `src/lib/interpolate.ts` — `{variable_name}` text interpolation helper (`buildVarLookup`, `interpolateText`).
+- `src/lib/renpy/parser.ts` — Indentation-aware Ren'Py `.rpy` tokenizer and AST parser.
+- `src/lib/renpy/compiler.ts` — Ren'Py AST-to-platform compiler with chained start-label resolution and dummy asset queuing.
 
 ### API Routes
-- `src/app/api/auth/[...nextauth]/route.ts` — Auth.js v5 `GET` and `POST` catch-all route handlers.
-- `src/app/api/auth/register/route.ts` — `POST` endpoint validating registration input with Zod, hashing passwords with `bcryptjs`, and creating `User` records.
-- `src/app/api/projects/route.ts` — `GET` (list creator's projects) and `POST` (create project with unique slug + initial starter `DIALOGUE` node).
-- `src/app/api/projects/[projectId]/route.ts` — `GET` (fetch single project), `PATCH` (update title, description, visibility, variables, startNodeId), and `DELETE` (delete project).
-- `src/app/api/projects/[projectId]/graph/route.ts` — `PUT` transactional endpoint replacing `SceneNode` and `StoryEdge` rows and updating `startNodeId` + `variables`.
-- `src/app/api/upload/route.ts` — `POST` multipart upload handler validating MIME types & 15MB limit, saving files to `public/uploads/[projectId]/`, and inserting `Asset` rows.
-- `src/app/api/assets/[assetId]/route.ts` — `PUT` (in-place file replacement preserving `assetId` links across nodes) and `DELETE` handler removing local uploaded files from disk and deleting `Asset` rows.
-- `src/app/api/assets/dummy/route.ts` — `POST` endpoint generating valid placeholder PNG images (`BACKGROUND`/`SPRITE`) and silent WAV audio (`BGM`/`SFX`) in `public/uploads/[projectId]/` when importing Ren'Py scripts with missing media references.
+- `src/app/api/auth/[...nextauth]/route.ts` — Auth.js v5 `GET`/`POST` handlers.
+- `src/app/api/auth/register/route.ts` — `POST` registration endpoint (`bcryptjs` password hashing).
+- `src/app/api/projects/route.ts` — `GET` (list creator projects) & `POST` (create project + starter `DIALOGUE` node).
+- `src/app/api/projects/[projectId]/route.ts` — `GET`, `PATCH` (title, description, visibility, variables, startNodeId), & `DELETE`.
+- `src/app/api/projects/[projectId]/graph/route.ts` — `PUT` transactional replacement of `SceneNode` and `StoryEdge` rows.
+- `src/app/api/upload/route.ts` — `POST` multipart upload to `public/uploads/[projectId]/` (15MB limit).
+- `src/app/api/assets/[assetId]/route.ts` — `PUT` (in-place file replacement preserving `assetId`) & `DELETE`.
+- `src/app/api/assets/dummy/route.ts` — `POST` batch generator creating valid placeholder PNGs and silent WAVs for Ren'Py imports.
 
-### Pages & Components
-- `src/app/page.tsx` — Public showcase landing page querying `PUBLIC` visual novels with cover thumbnails, author credits, auth-aware navigation, and launch links to `/play/[slug]`.
-- `src/app/dashboard/page.tsx` & `src/components/dashboard/DashboardClient.tsx` — Creator dashboard listing projects, new project modal, visibility dropdown (`PUBLIC` `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`), delete button, and Editor/Player links.
-- `src/app/login/page.tsx` & `src/components/auth/AuthForm.tsx` — Sign-in and account registration UI with `callbackUrl` redirect support.
-- `src/app/editor/[projectId]/page.tsx` & `src/components/editor/EditorWorkspace.tsx` — Main creator workspace with top toolbar, node creation bar, mode switcher (`LINEAR` / `GRAPH`), and save button.
-- `src/components/editor/AssetManagerModal.tsx` — Modal to upload, preview (image/audio), replace files in-place (`PUT /api/assets/[assetId]`), and delete project assets.
-- `src/components/editor/VariablesModal.tsx` — Modal to create and delete global story variables (`BOOLEAN`, `NUMBER`, `STRING`).
-- `src/components/editor/StagePreview.tsx` — Real-time 16:9 stage preview embedded in the editor sidebar rendering active/inherited backgrounds, positioned character sprites, live dialogue text, and scene transitions / camera effects.
-- `src/app/play/[slug]/page.tsx` — Server page enforcing creator visibility rules (`PUBLIC`, `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`) and loading serialized story data into `VNPlayer`.
-- `src/components/player/VNPlayer.tsx` — Client-side VN runtime engine handling dialogue stage rendering, scene transitions & camera effects (`SHAKE`/`FLASH`), character sprite scaling/positioning, typewriter text animation with adjustable speed (`Normal`/`Fast`/`Instant`) and hands-free `Auto-Play` toggle, scrollable dialogue backlog modal, automatic `VARIABLE_SET` / `CONDITION` / `AUDIO` execution, and looping BGM + one-shot SFX/voice playback.
-- `src/components/editor/LinearEditor.tsx` — `@dnd-kit` drag-and-drop linear scene sequence editor.
-- `src/components/editor/NodeGraphEditor.tsx` — `@xyflow/react` visual branching graph with custom handles for `CHOICE` options and `CONDITION` (`true`/`false`) branches.
-- `src/components/player/SaveLoadModal.tsx` — 6-slot `localStorage` save/load manager modal with custom slot labels, timestamps, scene previews, overwrite, and delete controls.
-- `src/components/editor/NodeInspector.tsx` — Right-hand inspector panel for editing `DIALOGUE` (speaker, text, background, sprite asset/label/position/scale), `CHOICE` (including per-option variable visibility conditions), `VARIABLE_SET`, `CONDITION`, and `AUDIO` nodes.
-- `src/lib/validateGraph.ts` — Graph reachability and branch validator checking start node validity, unreachable orphan nodes, unwired `CHOICE`/`CONDITION` handles, and undefined variables.
-- `src/components/editor/ValidationModal.tsx` — Diagnostics modal listing graph errors/warnings with one-click navigation to select and inspect flagged nodes.
-- `src/components/editor/RenpyImportModal.tsx` — Multi-file `.rpy` upload and script paste modal with live compilation preview, label/warning diagnostics, and Replace/Append graph import modes.
+### Pages, Styles & Components
+- `src/app/globals.css` — Tailwind CSS + custom `@keyframes` (`vn-fade`, `vn-dissolve`, `vn-slide-left`, `vn-slide-right`, `vn-shake`, `vn-flash`).
+- `src/app/page.tsx` — Public showcase landing page listing `PUBLIC` visual novels.
+- `src/app/login/page.tsx` & `src/components/auth/AuthForm.tsx` — Sign-in and registration UI.
+- `src/app/dashboard/page.tsx` & `src/components/dashboard/DashboardClient.tsx` — Creator project management dashboard.
+- `src/app/editor/[projectId]/page.tsx` & `src/components/editor/EditorWorkspace.tsx` — Main creator workspace toolbar, mode switcher, and modals.
+- `src/components/editor/LinearEditor.tsx` — `@dnd-kit` drag-and-drop linear sequence editor.
+- `src/components/editor/NodeGraphEditor.tsx` — `@xyflow/react` visual node graph with dynamic handles.
+- `src/components/editor/NodeInspector.tsx` — Inspector panel for `DIALOGUE` (speaker, text, background, transitions, camera effects, sprite asset/label/position/scale), `CHOICE` (with variable conditions), `VARIABLE_SET`, `CONDITION`, and `AUDIO`.
+- `src/components/editor/StagePreview.tsx` — Live 16:9 editor stage preview with inherited backgrounds, sprites, `{var}` interpolation, and transitions/effects.
+- `src/components/editor/AssetManagerModal.tsx` — Asset upload, preview, in-place replacement, and delete modal.
+- `src/components/editor/VariablesModal.tsx` — Global story variables/flags modal.
+- `src/components/editor/ValidationModal.tsx` — Graph reachability & wiring diagnostics modal.
+- `src/components/editor/RenpyImportModal.tsx` — Multi-file `.rpy` upload/paste modal with dummy asset auto-generation.
+- `src/app/play/[slug]/page.tsx` — Visibility access gate (`PUBLIC`, `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`) and server story loader.
+- `src/components/player/VNPlayer.tsx` — Full runtime VN engine.
+- `src/components/player/SaveLoadModal.tsx` — 6-slot `localStorage` save/load manager modal.

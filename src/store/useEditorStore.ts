@@ -41,10 +41,17 @@ function createDefaultNodeData (
         speaker: '',
         text: '',
         backgroundAssetId: null,
+        isUnlockableCG: false,
         sprites: [],
         voiceAssetId: null,
         transition: 'NONE',
         cameraEffect: 'NONE'
+      }
+    case 'END':
+      return {
+        type: 'END',
+        endingTitle: 'Ending 1',
+        endingSubtitle: ''
       }
 
     case 'CHOICE':

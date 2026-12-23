@@ -103,6 +103,16 @@ export function NodeInspector () {
                   </option>
                 ))}
               </select>
+              {node.data.backgroundAssetId && (
+                <label className='flex items-center gap-2 rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-[11px] text-amber-300'>
+                  <input
+                    type='checkbox'
+                    checked={node.data.isUnlockableCG ?? false}
+                    onChange={e => patch({ isUnlockableCG: e.target.checked })}
+                  />
+                  Unlock background as Gallery CG when viewed
+                </label>
+              )}
             </div>
             <div className='grid grid-cols-2 gap-2'>
               <div>
@@ -611,6 +621,32 @@ export function NodeInspector () {
               </>
             )
           })()}
+        {node.data.type === 'END' && (
+          <>
+            <div>
+              <label className='mb-1 block text-zinc-400'>Ending Title</label>
+              <input
+                type='text'
+                value={node.data.endingTitle}
+                onChange={e => patch({ endingTitle: e.target.value })}
+                placeholder='Ending 1: The Silver Comet'
+                className='w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5'
+              />
+            </div>
+            <div>
+              <label className='mb-1 block text-zinc-400'>
+                Ending Subtitle / Epilogue Note
+              </label>
+              <textarea
+                rows={3}
+                value={node.data.endingSubtitle}
+                onChange={e => patch({ endingSubtitle: e.target.value })}
+                placeholder='Optional summary shown when unlocked...'
+                className='w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5'
+              />
+            </div>
+          </>
+        )}
       </div>
     </aside>
   )

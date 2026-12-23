@@ -12,8 +12,17 @@ import {
   History,
   X,
   FastForward,
-  Gauge
+  Gauge,
+  ChevronsRight,
+  Zap
 } from 'lucide-react'
+import { Trophy } from 'lucide-react'
+import {
+  GalleryModal,
+  type EndingItem,
+  type GalleryCGItem
+} from './GalleryModal'
+
 import type {
   AssetType,
   SceneNodeData,
@@ -71,6 +80,9 @@ const TEXT_SPEEDS = [
   { label: 'Fast', delayMs: 8 },
   { label: 'Instant', delayMs: 0 }
 ] as const
+const SKIP_MODES = ['OFF', 'READ', 'ALL'] as const
+type SkipMode = typeof SKIP_MODES[number]
+
 export function VNPlayer ({ story }: { story: PlayerStory }) {
   const sortedNodes = useMemo(
     () => [...story.nodes].sort((a, b) => a.order - b.order),
@@ -111,11 +123,137 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
   })
   const [speedIdx, setSpeedIdx] = useState(0)
   const [autoPlay, setAutoPlay] = useState(false)
+  const [skipMode, setSkipMode] = useState<SkipMode>('OFF')
+  const [seenNodeIds, setSeenNodeIds] = useState<Set<string>>(() => {
+    if (typeof window === 'undefined') return new Set()
+    try {
+      const raw = localStorage.getItem(`vn_seen_${story.projectId}`)
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const [unlockedEnding, setUnlockedEnding] = useState<{
+    title: string
+    subtitle: string
+  } | null>(null)
+  const [unlockedCgIds, setUnlockedCgIds] = useState<Set<string>>(() => {
+    if (typeof window === 'undefined') return new Set()
+    try {
+      const raw = localStorage.getItem(`vn_cgs_${story.projectId}`)
+      return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
+  const [unlockedEndingIds, setUnlockedEndingIds] = useState<Set<string>>(
+    () => {
+      if (typeof window === 'undefined') return new Set()
+      try {
+        const raw = localStorage.getItem(`vn_endings_${story.projectId}`)
+        return raw ? new Set(JSON.parse(raw) as string[]) : new Set()
+      } catch {
+        return new Set()
+      }
+    }
+  )
 
-  const currentSpeed = TEXT_SPEEDS[speedIdx]
+  const allCgs = useMemo<GalleryCGItem[]>(() => {
+    const map = new Map<string, GalleryCGItem>()
+    for (const n of sortedNodes) {
+      if (
+        n.data.type === 'DIALOGUE' &&
+        n.data.isUnlockableCG &&
+        n.data.backgroundAssetId
+      ) {
+        const asset = assetMap.get(n.data.backgroundAssetId)
+        if (asset && !map.has(asset.id)) {
+          map.set(asset.id, {
+            assetId: asset.id,
+            name: asset.name,
+            url: asset.url
+          })
+        }
+      }
+    }
+    return Array.from(map.values())
+  }, [sortedNodes, assetMap])
+
+  const allEndings = useMemo<EndingItem[]>(
+    () =>
+      sortedNodes
+        .filter(n => n.data.type === 'END')
+        .map(n => ({
+          nodeId: n.id,
+          title: n.data.type === 'END' ? n.data.endingTitle : 'Ending',
+          subtitle: n.data.type === 'END' ? n.data.endingSubtitle : ''
+        })),
+    [sortedNodes]
+  )
+
+  const unlockCg = useCallback(
+    (assetId: string) => {
+      setUnlockedCgIds(prev => {
+        if (prev.has(assetId)) return prev
+        const next = new Set(prev)
+        next.add(assetId)
+        localStorage.setItem(
+          `vn_cgs_${story.projectId}`,
+          JSON.stringify(Array.from(next))
+        )
+        setStatusMsg('New Gallery CG Unlocked!')
+        setTimeout(() => setStatusMsg(null), 2500)
+        return next
+      })
+    },
+    [story.projectId]
+  )
+
+  const unlockEnding = useCallback(
+    (nodeId: string) => {
+      setUnlockedEndingIds(prev => {
+        if (prev.has(nodeId)) return prev
+        const next = new Set(prev)
+        next.add(nodeId)
+        localStorage.setItem(
+          `vn_endings_${story.projectId}`,
+          JSON.stringify(Array.from(next))
+        )
+        return next
+      })
+    },
+    [story.projectId]
+  )
+
   const bgmRef = useRef<HTMLAudioElement | null>(null)
   const storageKey = `vn_saves_v2_${story.projectId}`
+  const quickSaveKey = `vn_quicksave_${story.projectId}`
   const currentNode = currentNodeId ? nodeMap.get(currentNodeId) : null
+  const currentSpeed = TEXT_SPEEDS[speedIdx]
+  const isCurrentNodeSeen = currentNodeId
+    ? seenNodeIds.has(currentNodeId)
+    : false
+
+  const markNodeSeen = useCallback(
+    (nodeId: string) => {
+      setSeenNodeIds(prev => {
+        if (prev.has(nodeId)) return prev
+        const next = new Set(prev)
+        next.add(nodeId)
+        try {
+          localStorage.setItem(
+            `vn_seen_${story.projectId}`,
+            JSON.stringify(Array.from(next))
+          )
+        } catch {
+          // ignore quota errors
+        }
+        return next
+      })
+    },
+    [story.projectId]
+  )
   const varLookup = useMemo(
     () => buildVarLookup(story.variables, vars),
     [story.variables, vars]
@@ -244,10 +382,26 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
           cursor = findNextNodeId(node.id, 'default')
           continue
         }
+        if (node.data.type === 'END') {
+          const liveLookup = buildVarLookup(story.variables, nextVars)
+          unlockEnding(node.id)
+          setUnlockedEnding({
+            title: interpolateText(node.data.endingTitle, liveLookup),
+            subtitle: interpolateText(node.data.endingSubtitle, liveLookup)
+          })
+          setVars(nextVars)
+          setCurrentNodeId(node.id)
+          setUnlockedEnding(null)
+          setIsEnded(false)
+          return
+        }
 
         if (node.data.type === 'DIALOGUE') {
           if (node.data.backgroundAssetId)
             setActiveBgId(node.data.backgroundAssetId)
+          if (node.data.backgroundAssetId && node.data.isUnlockableCG) {
+            unlockCg(node.data.backgroundAssetId)
+          }
           setActiveSprites(node.data.sprites)
           if (node.data.voiceAssetId) playSfx(node.data.voiceAssetId, 1)
           const liveLookup = buildVarLookup(story.variables, nextVars)
@@ -263,6 +417,7 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
         } else if (resetHistory) {
           setHistory([])
         }
+        markNodeSeen(node.id)
 
         setVars(nextVars)
         setCurrentNodeId(node.id)
@@ -275,7 +430,7 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
       setCurrentNodeId(null)
       setIsEnded(true)
     },
-    [findNextNodeId, nodeMap, playSfx, story.variables]
+    [findNextNodeId, nodeMap, playSfx, story.variables, markNodeSeen]
   )
 
   const handleAdvanceDialogue = useCallback(() => {
@@ -321,6 +476,41 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
     vars
   ])
   useEffect(() => {
+    if (skipMode === 'OFF') return
+    if (historyOpen || saveModal.open) return
+
+    if (isEnded || currentNode?.data.type === 'CHOICE') {
+      setSkipMode('OFF')
+      return
+    }
+
+    if (currentNode?.data.type !== 'DIALOGUE') return
+
+    if (skipMode === 'READ' && !isCurrentNodeSeen) {
+      setSkipMode('OFF')
+      setStatusMsg('Stopped at unread dialogue')
+      setTimeout(() => setStatusMsg(null), 2000)
+      return
+    }
+
+    const skipTimer = setTimeout(() => {
+      stepEngine(findNextNodeId(currentNode.id, 'default'), vars)
+    }, 120)
+
+    return () => clearTimeout(skipTimer)
+  }, [
+    skipMode,
+    historyOpen,
+    saveModal.open,
+    isEnded,
+    currentNode,
+    isCurrentNodeSeen,
+    stepEngine,
+    findNextNodeId,
+    vars
+  ])
+
+  useEffect(() => {
     const entry = story.startNodeId ?? sortedNodes[0]?.id ?? null
     stepEngine(entry, initialVars, true)
   }, [story.startNodeId, sortedNodes, initialVars, stepEngine])
@@ -338,6 +528,25 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
     }
     el.play().catch(() => null)
   }, [activeBgmId, assetMap, muted])
+  const handleQuickSave = useCallback(() => {
+    const snap = buildSlotSnapshot(-1, 'Quick Save')
+    localStorage.setItem(quickSaveKey, JSON.stringify(snap))
+    setStatusMsg('Quick Saved (F5)')
+    setTimeout(() => setStatusMsg(null), 2000)
+  }, [buildSlotSnapshot, quickSaveKey])
+
+  const handleQuickLoad = useCallback(() => {
+    const raw = localStorage.getItem(quickSaveKey)
+    if (!raw) {
+      setStatusMsg('No Quick Save found')
+      setTimeout(() => setStatusMsg(null), 2000)
+      return
+    }
+    const snap = JSON.parse(raw) as SaveSnapshot
+    applySlotSnapshot(snap)
+    setStatusMsg('Quick Loaded (F9)')
+    setTimeout(() => setStatusMsg(null), 2000)
+  }, [quickSaveKey])
 
   useEffect(() => {
     function onKeyDown (e: KeyboardEvent) {
@@ -348,11 +557,22 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
         }
         return
       }
+      if (e.key === 'F5') {
+        e.preventDefault()
+        handleQuickSave()
+        return
+      }
+      if (e.key === 'F9') {
+        e.preventDefault()
+        handleQuickLoad()
+        return
+      }
       if (
         (e.key === ' ' || e.key === 'Enter') &&
         currentNode?.data.type === 'DIALOGUE'
       ) {
         e.preventDefault()
+        setSkipMode('OFF')
         handleAdvanceDialogue()
       }
     }
@@ -362,10 +582,15 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
     historyOpen,
     saveModal.open,
     currentNode?.data.type,
-    handleAdvanceDialogue
+    handleAdvanceDialogue,
+    handleQuickSave,
+    handleQuickLoad
   ])
   function restartStory () {
     const entry = story.startNodeId ?? sortedNodes[0]?.id ?? null
+    setAutoPlay(false)
+    setSkipMode('OFF')
+    setUnlockedEnding(null)
     setActiveBgId(null)
     setActiveBgmId(null)
     setActiveSprites([])
@@ -439,12 +664,61 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
             {autoPlay ? 'Auto: On' : 'Auto'}
           </button>
           <button
+            onClick={() => {
+              setAutoPlay(false)
+              setSkipMode(m =>
+                m === 'OFF' ? 'READ' : m === 'READ' ? 'ALL' : 'OFF'
+              )
+            }}
+            title='Cycle Skip Mode: Off -> Skip Read -> Skip All'
+            className={`flex items-center gap-1 rounded border px-2.5 py-1 transition ${
+              skipMode !== 'OFF'
+                ? 'border-amber-500 bg-amber-600/30 text-amber-300'
+                : 'border-zinc-700 hover:bg-zinc-800'
+            }`}
+          >
+            <ChevronsRight className='h-3.5 w-3.5' />
+            {skipMode === 'OFF'
+              ? 'Skip'
+              : skipMode === 'READ'
+              ? 'Skip: Read'
+              : 'Skip: All'}
+          </button>
+          <button
+            onClick={handleQuickSave}
+            title='Quick Save (F5)'
+            className='flex items-center gap-1 rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800'
+          >
+            <Zap className='h-3.5 w-3.5 text-amber-400' /> Q.Save
+          </button>
+          <button
+            onClick={handleQuickLoad}
+            title='Quick Load (F9)'
+            className='rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800'
+          >
+            Q.Load
+          </button>
+
+          <button
             onClick={() => setSpeedIdx(i => (i + 1) % TEXT_SPEEDS.length)}
             title='Cycle typewriter text speed'
             className='flex items-center gap-1 rounded border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800'
           >
             <Gauge className='h-3.5 w-3.5' /> {currentSpeed.label}
           </button>
+          <button
+            onClick={() => setGalleryOpen(true)}
+            className='flex items-center gap-1 rounded border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800'
+          >
+            <Trophy className='h-3.5 w-3.5 text-amber-400' /> Gallery
+          </button>
+          <button
+            onClick={() => setGalleryOpen(true)}
+            className='flex items-center gap-1 rounded border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800'
+          >
+            <Trophy className='h-3.5 w-3.5 text-amber-400' /> Gallery
+          </button>
+
           <button
             onClick={() => setHistoryOpen(true)}
             className='flex items-center gap-1 rounded border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800'
@@ -532,14 +806,29 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
         </div>
 
         {isEnded ? (
-          <div className='absolute inset-0 flex flex-col items-center justify-center bg-black/75 p-6 text-center'>
-            <p className='text-xl font-bold tracking-wide'>The End</p>
-            <button
-              onClick={restartStory}
-              className='mt-4 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-500'
-            >
-              Play Again
-            </button>
+          <div className='absolute inset-0 flex flex-col items-center justify-center bg-black/80 p-6 text-center'>
+            <p className='text-2xl font-bold tracking-wide text-amber-300'>
+              {unlockedEnding ? unlockedEnding.title : 'The End'}
+            </p>
+            {unlockedEnding?.subtitle && (
+              <p className='mt-2 max-w-md text-sm text-zinc-300'>
+                {unlockedEnding.subtitle}
+              </p>
+            )}
+            <div className='mt-5 flex gap-3'>
+              <button
+                onClick={() => setGalleryOpen(true)}
+                className='rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800'
+              >
+                View Gallery & Endings
+              </button>
+              <button
+                onClick={restartStory}
+                className='rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-500'
+              >
+                Play Again
+              </button>
+            </div>
           </div>
         ) : currentNode?.data.type === 'CHOICE' ? (
           <div className='absolute inset-0 flex flex-col items-center justify-center bg-black/60 p-6'>
@@ -661,6 +950,14 @@ export function VNPlayer ({ story }: { story: PlayerStory }) {
         onClose={() => setSaveModal(prev => ({ ...prev, open: false }))}
         onSaveSlot={buildSlotSnapshot}
         onLoadSlot={applySlotSnapshot}
+      />
+      <GalleryModal
+        isOpen={galleryOpen}
+        cgs={allCgs}
+        unlockedCgIds={unlockedCgIds}
+        endings={allEndings}
+        unlockedEndingIds={unlockedEndingIds}
+        onClose={() => setGalleryOpen(false)}
       />
     </div>
   )

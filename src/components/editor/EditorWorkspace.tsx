@@ -34,7 +34,8 @@ const NODE_BUTTONS: { type: SceneNodeData['type']; label: string }[] = [
   { type: 'CHOICE', label: '+ Choice' },
   { type: 'VARIABLE_SET', label: '+ Set Var' },
   { type: 'CONDITION', label: '+ Branch' },
-  { type: 'AUDIO', label: '+ Audio' }
+  { type: 'AUDIO', label: '+ Audio' },
+  { type: 'END', label: '+ Ending' }
 ]
 
 export function EditorWorkspace ({ initialData }: { initialData: InitPayload }) {

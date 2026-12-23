@@ -235,6 +235,7 @@ export function compileRenpyToProject (
               speaker,
               text: stmt.text,
               backgroundAssetId: activeBgId,
+              isUnlockableCG: false,
               sprites: activeSprites.map(s => ({ ...s })),
               voiceAssetId: null,
               transition: 'NONE',

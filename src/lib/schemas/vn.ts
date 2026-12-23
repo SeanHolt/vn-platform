@@ -47,10 +47,17 @@ export const DialogueNodeDataSchema = z.object({
   speaker: z.string().max(100).default(''),
   text: z.string().max(2000).default(''),
   backgroundAssetId: z.string().nullable().default(null),
+  isUnlockableCG: z.boolean().default(false),
   sprites: z.array(StageSpriteSchema).default([]),
   voiceAssetId: z.string().nullable().default(null),
   transition: TransitionEnum.default('NONE'),
   cameraEffect: CameraEffectEnum.default('NONE')
+})
+
+export const EndNodeDataSchema = z.object({
+  type: z.literal('END'),
+  endingTitle: z.string().min(1).max(100).default('Good Ending'),
+  endingSubtitle: z.string().max(300).default('')
 })
 
 export const ChoiceNodeDataSchema = z.object({
@@ -90,7 +97,8 @@ export const SceneNodeDataSchema = z.discriminatedUnion('type', [
   ChoiceNodeDataSchema,
   VariableSetNodeDataSchema,
   ConditionNodeDataSchema,
-  AudioNodeDataSchema
+  AudioNodeDataSchema,
+  EndNodeDataSchema
 ])
 
 export const CreateProjectSchema = z.object({
