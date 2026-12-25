@@ -37,6 +37,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const authorExists = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true },
+  });
+  if (!authorExists) {
+    return NextResponse.json(
+      { error: "Session expired — please sign in again" },
+      { status: 401 }
+    );
+  }
+
   const authorId = session.user.id;
   const body = await req.json().catch(() => null);
   const parsed = CreateProjectSchema.safeParse(body);

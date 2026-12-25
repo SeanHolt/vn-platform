@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Save, FolderOpen, Trash2, X } from "lucide-react";
 import type { StageSprite } from "@/lib/schemas/vn";
 
@@ -63,22 +63,12 @@ export function SaveLoadModal({
 }) {
   const [tab, setTab] = useState<"SAVE" | "LOAD">(initialTab);
   const [slots, setSlots] = useState<(SaveSnapshot | null)[]>(() =>
-    Array(SLOT_COUNT).fill(null)
+    isOpen ? readSaveSlots(storageKey) : Array(SLOT_COUNT).fill(null)
   );
-  const [draftLabels, setDraftLabels] = useState<string[]>(() =>
-    Array.from({ length: SLOT_COUNT }, (_, i) => `Slot ${i + 1}`)
-  );
-
-  useEffect(() => {
-    setTab(initialTab);
-    if (isOpen) {
-      const loaded = readSaveSlots(storageKey);
-      setSlots(loaded);
-      setDraftLabels(
-        loaded.map((s, i) => s?.label || `Slot ${i + 1}`)
-      );
-    }
-  }, [isOpen, initialTab, storageKey]);
+  const [draftLabels, setDraftLabels] = useState<string[]>(() => {
+    const loaded = isOpen ? readSaveSlots(storageKey) : [];
+    return Array.from({ length: SLOT_COUNT }, (_, i) => loaded[i]?.label || `Slot ${i + 1}`);
+  });
 
   if (!isOpen) return null;
 

@@ -60,6 +60,7 @@ model Project {
   description String?
   visibility  Visibility  @default(PRIVATE)
   variables   String      @default("[]") // JSON array of initial variable/flag definitions
+  theme       String      @default("{}") // JSON object for title screen & UI theme settings
   startNodeId String?
   authorId    String
   author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)

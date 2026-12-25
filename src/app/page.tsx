@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Play, Sparkles, LayoutDashboard, LogIn, BookOpen } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 
 async function ShowcaseContent() {
+  await connection();
   const [user, publicProjects] = await Promise.all([
     getCurrentUser(),
     prisma.project.findMany({

@@ -22,7 +22,13 @@
 - [x] **Phase 4: Dual VN Editor** — Graph Save/Sync API, Zustand store, `AssetManagerModal` (with in-place replacement), `VariablesModal`, `NodeInspector` (with choice conditions, sprite scale/labels, transitions, camera effects), `StagePreview`, `LinearEditor`, `NodeGraphEditor`, `ValidationModal`, and multi-file Ren'Py `.rpy` importer.
 - [x] **Phase 5: Web VN Player & Showcase** — Public showcase landing page (`/`), visibility access gate (`/play/[slug]`), `VNPlayer` runtime (typewriter speed presets, `Auto-Play`, `Skip Read`/`Skip All`, `F5`/`F9` Quick-Save/Load, `{var}` text interpolation, scene transitions & camera effects, scrollable backlog, BGM/SFX audio), and 6-slot `SaveLoadModal`.
 - [x] **Post-MVP Step 5: Gallery / CG & Ending Unlocks** — `isUnlockableCG` flag on `DIALOGUE` nodes, `+ Ending` (`END`) node type, `localStorage` CG/Ending unlock persistence (`vn_cgs_${projectId}`, `vn_endings_${projectId}`), and `GalleryModal` with fullscreen lightbox.
-- [ ] **Post-MVP Step 6: Custom Title Screen & Theme Customization** — Creator-configurable title background, title BGM, textbox opacity/accent color, and font theme per project.
+- [x] **Post-MVP Step 6: Custom Title Screen & Theme Customization** — `Project.theme` JSON column, `ProjectThemeSchema` (`showTitleScreen`, `subtitle`, `titleBgAssetId`, `titleBgmAssetId`, `accentColor`, `textboxOpacity`, `fontFamily`), `ThemeModal`, and themed `VNPlayer` title screen & dialogue box.
+- [x] **Post-MVP Step 7: Interactive Minigame Nodes (`MINIGAME`)** — `MinigameNodeDataSchema` (`BLACKJACK`, `MEMORY_MATCH`, `TIMING_BAR`), `win`/`lose` graph handles, `rewardVariableId` points payout, and interactive `MinigameOverlay.tsx` runtime in `VNPlayer.tsx`.
+- [x] **Post-MVP Step 8: Author Live Variable Debugger HUD** — Floating `VariableDebuggerModal.tsx` (`story.isAuthor`) for real-time variable inspection and mutation during playtesting.
+- [x] **Ren'Py Parity Phase A: Advanced Script Logic** — `elif` chains, compound `AND`/`OR` conditions, conditional `menu` options, `CALL`/`RETURN` runtime subroutine stack, `voice "..."` lines, and `Character(..., color=...)` speaker badges.
+- [x] **Ren'Py Parity Phase B: Video Cutscenes & Animated Scenes (`.webm` / `.mp4`)** — `VIDEO` asset type (`50MB` upload limit), looping video backdrops in `DIALOGUE` nodes, full-screen `CUTSCENE` nodes (`+ Cutscene` / `renpy.movie_cutscene`), and `<video>` preview in `AssetManagerModal`, `StagePreview`, and `VNPlayer`.
+- [x] **Ren'Py Parity Phase C: Layered / Composite Character Sprites** — Multi-layer sprite stacks (base body + outfit + expression) in `StageSpriteSchema`, `NodeInspector`, `StagePreview`, `VNPlayer`, and Ren'Py `layeredimage` / `Composite` parsing.
+- [x] **Ren'Py Parity Phase D: Interactive Image Maps & Custom HUD Overlays** — Clickable hotspot navigation (`imagemap`) and persistent HUD stat bars (`screen`).
 
 ## Feature Changelog & Architectural Modifications
 1. **Creator-Controlled Game Visibility:** Projects support `PUBLIC` (listed on `/`), `UNLISTED` (link-only), `AUTH_REQUIRED` (redirects to `/login?callbackUrl=...`), and `PRIVATE` (author-only).
@@ -72,14 +78,18 @@
 - `src/app/login/page.tsx` & `src/components/auth/AuthForm.tsx` — Sign-in and registration UI.
 - `src/app/dashboard/page.tsx` & `src/components/dashboard/DashboardClient.tsx` — Creator project management dashboard.
 - `src/app/editor/[projectId]/page.tsx` & `src/components/editor/EditorWorkspace.tsx` — Main creator workspace toolbar, mode switcher, and modals.
-- `src/components/editor/LinearEditor.tsx` — `@dnd-kit` drag-and-drop linear sequence editor.
-- `src/components/editor/NodeGraphEditor.tsx` — `@xyflow/react` visual node graph with dynamic handles.
-- `src/components/editor/NodeInspector.tsx` — Inspector panel for `DIALOGUE` (speaker, text, background, transitions, camera effects, sprite asset/label/position/scale), `CHOICE` (with variable conditions), `VARIABLE_SET`, `CONDITION`, and `AUDIO`.
-- `src/components/editor/StagePreview.tsx` — Live 16:9 editor stage preview with inherited backgrounds, sprites, `{var}` interpolation, and transitions/effects.
-- `src/components/editor/AssetManagerModal.tsx` — Asset upload, preview, in-place replacement, and delete modal.
-- `src/components/editor/VariablesModal.tsx` — Global story variables/flags modal.
-- `src/components/editor/ValidationModal.tsx` — Graph reachability & wiring diagnostics modal.
-- `src/components/editor/RenpyImportModal.tsx` — Multi-file `.rpy` upload/paste modal with dummy asset auto-generation.
 - `src/app/play/[slug]/page.tsx` — Visibility access gate (`PUBLIC`, `UNLISTED`, `AUTH_REQUIRED`, `PRIVATE`) and server story loader.
-- `src/components/player/VNPlayer.tsx` — Full runtime VN engine.
+- `src/components/player/VNPlayer.tsx` — Client-side VN runtime engine (dialogue, video cutscenes & animated backgrounds, `CALL`/`RETURN` subroutine stack, minigames, `{var}` interpolation, transitions/effects, `Auto-Play`, `Skip: Read`/`All`, `F5`/`F9` quick-save).
 - `src/components/player/SaveLoadModal.tsx` — 6-slot `localStorage` save/load manager modal.
+- `src/components/player/GalleryModal.tsx` — CG Gallery & Endings unlock tracker modal with fullscreen CG lightbox and completion counters.
+- `src/components/player/VariableDebuggerModal.tsx` — Floating author-only live variable debugger HUD (`story.isAuthor`) for real-time playtest mutation.
+- `src/components/player/MinigameOverlay.tsx` — Interactive stage overlay rendering playable Blackjack 21, Memory Card Match, and Timing Lockpick Bar minigames with `win`/`lose` branching.
+- `src/components/editor/AssetManagerModal.tsx` — Asset upload, preview, in-place replacement, and delete modal.
+- `src/components/editor/LinearEditor.tsx` — `@dnd-kit` drag-and-drop linear sequence editor.
+- `src/components/editor/NodeInspector.tsx` — Inspector panel for `DIALOGUE` (speaker, text, background, transitions, camera effects, sprite asset/label/position/scale), `CHOICE` (with variable conditions), `VARIABLE_SET`, `CONDITION`, and `AUDIO`.
+- `src/components/editor/NodeGraphEditor.tsx` — `@xyflow/react` visual node graph with dynamic handles.
+- `src/components/editor/RenpyImportModal.tsx` — Multi-file `.rpy` upload/paste modal with dummy asset auto-generation.
+- `src/components/editor/StagePreview.tsx` — Live 16:9 editor stage preview with inherited backgrounds, sprites, `{var}` interpolation, and transitions/effects.
+- `src/components/editor/ThemeModal.tsx` — Modal to configure project title screen (enable toggle, subtitle, background, BGM) and player theme (accent color, textbox opacity, font family).
+- `src/components/editor/ValidationModal.tsx` — Graph reachability & wiring diagnostics modal.
+- `src/components/editor/VariablesModal.tsx` — Global story variables/flags modal.

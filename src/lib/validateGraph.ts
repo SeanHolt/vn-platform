@@ -12,7 +12,7 @@ export function validateStoryGraph(
   startNodeId: string | null,
   nodes: EditorNode[],
   edges: EditorEdge[],
-  variables: VariableDefinition[]
+  variables: VariableDefinition[],
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (nodes.length === 0) {
@@ -61,9 +61,14 @@ export function validateStoryGraph(
     }
 
     // Linear fallthrough when default handle has no explicit edge
-    if (node.data.type !== "CHOICE" && node.data.type !== "CONDITION") {
+    if (
+      node.data.type !== "CHOICE" &&
+      node.data.type !== "CONDITION" &&
+      node.data.type !== "MINIGAME" &&
+      node.data.type !== "IMAGEMAP"
+    ) {
       const hasDefaultEdge = outgoing.some(
-        (e) => (e.sourceHandle ?? "default") === "default"
+        (e) => (e.sourceHandle ?? "default") === "default",
       );
       if (!hasDefaultEdge) {
         const idx = sorted.findIndex((n) => n.id === currId);
@@ -90,7 +95,7 @@ export function validateStoryGraph(
     if (node.data.type === "CHOICE") {
       for (const ch of node.data.choices) {
         const wired = outgoing.some(
-          (e) => e.sourceHandle === ch.id && nodeMap.has(e.targetNodeId)
+          (e) => e.sourceHandle === ch.id && nodeMap.has(e.targetNodeId),
         );
         if (!wired) {
           issues.push({
@@ -106,7 +111,7 @@ export function validateStoryGraph(
     if (node.data.type === "CONDITION") {
       for (const branch of ["true", "false"] as const) {
         const wired = outgoing.some(
-          (e) => e.sourceHandle === branch && nodeMap.has(e.targetNodeId)
+          (e) => e.sourceHandle === branch && nodeMap.has(e.targetNodeId),
         );
         if (!wired) {
           issues.push({
@@ -114,6 +119,45 @@ export function validateStoryGraph(
             severity: "error",
             nodeId: node.id,
             message: `Condition "${branch.toUpperCase()}" branch is not connected.`,
+          });
+        }
+      }
+    }
+    if (node.data.type === "IMAGEMAP") {
+      if (node.data.hotspots.length === 0) {
+        issues.push({
+          id: `empty-imagemap-${node.id}`,
+          severity: "error",
+          nodeId: node.id,
+          message: "Image Map node must have at least one hotspot.",
+        });
+      }
+      for (const hs of node.data.hotspots) {
+        const wired = outgoing.some(
+          (e) => e.sourceHandle === hs.id && nodeMap.has(e.targetNodeId),
+        );
+        if (!wired) {
+          issues.push({
+            id: `unwired-hotspot-${node.id}-${hs.id}`,
+            severity: "warning",
+            nodeId: node.id,
+            message: `Hotspot "${hs.label}" is not connected to a target node.`,
+          });
+        }
+      }
+    }
+
+    if (node.data.type === "MINIGAME") {
+      for (const outcome of ["win", "lose"] as const) {
+        const wired = outgoing.some(
+          (e) => e.sourceHandle === outcome && nodeMap.has(e.targetNodeId),
+        );
+        if (!wired) {
+          issues.push({
+            id: `unwired-minigame-${node.id}-${outcome}`,
+            severity: "error",
+            nodeId: node.id,
+            message: `Minigame "${outcome.toUpperCase()}" branch is not connected.`,
           });
         }
       }

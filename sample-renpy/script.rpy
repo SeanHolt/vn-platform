@@ -2,12 +2,12 @@ label start:
     jump prologue
 
 label observatory_hub:
-    scene bg_observatory
+    scene bg_observatory with dissolve
     show astra neutral at left
     show marcus thinking at right
     play music "audio/night_ambience.ogg"
 
-    a "The telescope dome is locked, and the star chart is missing a lens."
+    a "Welcome to the dome, [observer_name]. The telescope is locked and the star chart is missing a lens."
     m "We only have until midnight before the comet passes. Where should we look?"
 
     menu:
@@ -16,5 +16,5 @@ label observatory_hub:
             $ has_star_key = True
             jump archive_search
 
-        "Inspect the locked brass telescope":
+        "Try forcing the rusted telescope lever":
             jump telescope_check

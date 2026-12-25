@@ -17,13 +17,13 @@ export function StagePreview () {
 
   const selectedNode = nodes.find(n => n.id === selectedNodeId)
 
-  const resolvedBgUrl = useMemo(() => {
+  const resolvedBg = useMemo(() => {
     if (!selectedNode) return null
     if (
       selectedNode.data.type === 'DIALOGUE' &&
       selectedNode.data.backgroundAssetId
     ) {
-      return assetMap.get(selectedNode.data.backgroundAssetId)?.url ?? null
+      return assetMap.get(selectedNode.data.backgroundAssetId) ?? null
     }
 
     const sorted = [...nodes].sort((a, b) => a.order - b.order)
@@ -31,7 +31,7 @@ export function StagePreview () {
     for (let i = idx - 1; i >= 0; i -= 1) {
       const prev = sorted[i]
       if (prev.data.type === 'DIALOGUE' && prev.data.backgroundAssetId) {
-        return assetMap.get(prev.data.backgroundAssetId)?.url ?? null
+        return assetMap.get(prev.data.backgroundAssetId) ?? null
       }
     }
     return null
@@ -40,6 +40,11 @@ export function StagePreview () {
   if (!selectedNode || selectedNode.data.type !== 'DIALOGUE') {
     return null
   }
+
+  const resolvedBgUrl =
+    resolvedBg && resolvedBg.type !== 'VIDEO' ? resolvedBg.url : null
+  const resolvedVideoUrl =
+    resolvedBg && resolvedBg.type === 'VIDEO' ? resolvedBg.url : null
 
   const { speaker, text, sprites, transition, cameraEffect } = selectedNode.data
   const stageAnimKey = `${selectedNode.id}-${transition}-${cameraEffect}`
@@ -64,6 +69,17 @@ export function StagePreview () {
             : undefined
         }
       >
+        {resolvedVideoUrl && (
+          <video
+            src={resolvedVideoUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            className='pointer-events-none absolute inset-0 h-full w-full object-cover'
+          />
+        )}
+
         {cameraEffect === 'FLASH' && (
           <div className='vn-fx-FLASH absolute inset-0 z-10' />
         )}
@@ -71,20 +87,27 @@ export function StagePreview () {
         <div className='pointer-events-none absolute inset-x-0 bottom-0 flex h-4/5 items-end justify-around px-2'>
           {(['LEFT', 'CENTER', 'RIGHT'] as const).map(pos => {
             const spr = sprites.find(s => s.position === pos)
-            const url = spr ? assetMap.get(spr.assetId)?.url : null
+            const layerIds = spr ? [spr.assetId, ...(spr.layerAssetIds ?? [])] : []
+            const layerUrls = layerIds
+              .map(id => assetMap.get(id)?.url)
+              .filter((u): u is string => Boolean(u))
             return (
               <div
                 key={pos}
-                className='flex h-full w-1/3 items-end justify-center'
+                className='relative flex h-full w-1/3 items-end justify-center'
               >
-                {url && (
+                {layerUrls.map((url, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
+                    key={`${pos}-${idx}`}
                     src={url}
                     alt=''
                     style={{ transform: `scale(${spr?.scale ?? 1})` }}
-                    className='max-h-full origin-bottom object-contain drop-shadow'
+                    className={`${
+                      idx === 0 ? 'relative' : 'absolute bottom-0'
+                    } max-h-full origin-bottom object-contain drop-shadow`}
                   />
-                )}
+                ))}
               </div>
             )
           })}

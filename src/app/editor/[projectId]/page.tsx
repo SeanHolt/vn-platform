@@ -5,9 +5,10 @@ import { prisma } from '@/lib/prisma'
 import { requireUser } from '@/lib/session'
 import {
   AssetTypeEnum,
+  ProjectThemeSchema,
   SceneNodeDataSchema,
-  VariableDefinitionSchema
-} from '@/lib/schemas/vn'
+  VariableDefinitionSchema,
+} from "@/lib/schemas/vn";
 import { EditorWorkspace } from '@/components/editor/EditorWorkspace'
 import { connection } from 'next/server'
 
@@ -34,7 +35,11 @@ async function EditorContent ({ params }: PageProps) {
   const variables = z
     .array(VariableDefinitionSchema)
     .catch([])
-    .parse(JSON.parse(project.variables || '[]'))
+    .parse(JSON.parse(project.variables || "[]"));
+
+  const theme = ProjectThemeSchema.catch(ProjectThemeSchema.parse({})).parse(
+    JSON.parse(project.theme || "{}")
+  );
 
   const assets = project.assets.map(a => ({
     id: a.id,
@@ -69,6 +74,7 @@ async function EditorContent ({ params }: PageProps) {
         visibility: project.visibility,
         startNodeId: project.startNodeId,
         variables,
+        theme,
         assets,
         nodes,
         edges

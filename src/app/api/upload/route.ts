@@ -6,7 +6,9 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { AssetTypeEnum } from "@/lib/schemas/vn";
 
-const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB (supports animated .webm/.mp4 scenes)
+
+const ALLOWED_VIDEO_TYPES = new Set(["video/webm", "video/mp4"]);
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
@@ -65,17 +67,23 @@ export async function POST(req: Request) {
   }
 
   const assetType = parsedType.data;
-  const isImage = assetType === "BACKGROUND" || assetType === "SPRITE";
-  const allowedSet = isImage ? ALLOWED_IMAGE_TYPES : ALLOWED_AUDIO_TYPES;
-
+  const isImage = parsedType.data === "BACKGROUND" || parsedType.data === "SPRITE";
+  const isVideo = parsedType.data === "VIDEO";
+  const allowedSet = isImage
+    ? ALLOWED_IMAGE_TYPES
+    : isVideo
+    ? ALLOWED_VIDEO_TYPES
+    : ALLOWED_AUDIO_TYPES;
   if (!allowedSet.has(file.type)) {
     return NextResponse.json(
-      { error: `Unsupported MIME type (${file.type}) for ${assetType}` },
+      { error: `Unsupported MIME type (${file.type}) for ${parsedType.data}` },
       { status: 400 }
     );
   }
 
-  const ext = path.extname(file.name).toLowerCase() || (isImage ? ".png" : ".mp3");
+  const ext =
+    path.extname(file.name).toLowerCase() ||
+    (isImage ? ".png" : isVideo ? ".webm" : ".mp3");
   const safeExt = ext.replace(/[^a-z0-9.]/g, "");
   const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}${safeExt}`;
 

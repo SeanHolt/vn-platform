@@ -9,7 +9,9 @@ type RouteContext = {
   params: Promise<{ assetId: string }>
 }
 
-const MAX_FILE_SIZE = 15 * 1024 * 1024 // 15MB
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+const ALLOWED_VIDEO_TYPES = new Set(["video/webm", "video/mp4"]);
 
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
@@ -58,17 +60,23 @@ export async function PUT (req: Request, context: RouteContext) {
     )
   }
 
-  const isImage = asset.type === 'BACKGROUND' || asset.type === 'SPRITE'
-  const allowedSet = isImage ? ALLOWED_IMAGE_TYPES : ALLOWED_AUDIO_TYPES
+  const isImage = asset.type === "BACKGROUND" || asset.type === "SPRITE";
+  const isVideo = asset.type === "VIDEO";
+  const allowedSet = isImage
+    ? ALLOWED_IMAGE_TYPES
+    : isVideo
+    ? ALLOWED_VIDEO_TYPES
+    : ALLOWED_AUDIO_TYPES;
   if (!allowedSet.has(file.type)) {
     return NextResponse.json(
       { error: `Unsupported MIME type (${file.type}) for ${asset.type}` },
       { status: 400 }
-    )
+    );
   }
 
   const ext =
-    path.extname(file.name).toLowerCase() || (isImage ? '.png' : '.mp3')
+    path.extname(file.name).toLowerCase() ||
+    (isImage ? ".png" : isVideo ? ".webm" : ".mp3");
   const safeExt = ext.replace(/[^a-z0-9.]/g, '')
   const uniqueName = `${Date.now()}-${crypto
     .randomBytes(4)

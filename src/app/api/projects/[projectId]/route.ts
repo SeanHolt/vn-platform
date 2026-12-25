@@ -53,12 +53,14 @@ export async function PATCH(req: Request, context: RouteContext) {
     );
   }
 
-  const { variables, ...rest } = parsed.data;
+  const { variables, theme, ...rest } = parsed.data;
+
   const project = await prisma.project.update({
     where: { id: projectId },
     data: {
       ...rest,
       ...(variables !== undefined ? { variables: JSON.stringify(variables) } : {}),
+      ...(theme !== undefined ? { theme: JSON.stringify(theme) } : {}),
     },
   });
 

@@ -6,9 +6,10 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/session'
 import {
   AssetTypeEnum,
+  ProjectThemeSchema,
   SceneNodeDataSchema,
-  VariableDefinitionSchema
-} from '@/lib/schemas/vn'
+  VariableDefinitionSchema,
+} from "@/lib/schemas/vn";
 import { VNPlayer } from '@/components/player/VNPlayer'
 
 type PageProps = {
@@ -45,7 +46,11 @@ async function PlayContent ({ params }: PageProps) {
   const variables = z
     .array(VariableDefinitionSchema)
     .catch([])
-    .parse(JSON.parse(project.variables || '[]'))
+    .parse(JSON.parse(project.variables || "[]"));
+
+  const theme = ProjectThemeSchema.catch(ProjectThemeSchema.parse({})).parse(
+    JSON.parse(project.theme || "{}")
+  );
 
   const assets = project.assets.map(a => ({
     id: a.id,
@@ -76,6 +81,7 @@ async function PlayContent ({ params }: PageProps) {
         isAuthor,
         startNodeId: project.startNodeId,
         variables,
+        theme,
         assets,
         nodes,
         edges
